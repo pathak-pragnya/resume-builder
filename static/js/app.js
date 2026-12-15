@@ -4,6 +4,7 @@ import { ContentPanel } from './components/content.js';
 import { DesignPanel } from './components/design.js';
 import { IconButton, Switch } from './components/fields.js';
 import { LatexPanel } from './components/latex.js';
+import { TailorPanel } from './components/tailor.js';
 import { PdfPreview } from './components/preview.js';
 import { html } from './html.js';
 import { Icon } from './icons.js';
@@ -170,6 +171,7 @@ function Workspace({ config, initial }) {
 
   const tabs = [
     { id: 'content', label: 'Content', icon: 'file' },
+    { id: 'tailor', label: 'Tailor', icon: 'edit' },
     { id: 'design', label: 'Design', icon: 'sliders' },
     { id: 'latex', label: 'LaTeX', icon: 'code', badge: result && !result.ok ? '!' : null },
   ];
@@ -221,6 +223,7 @@ function Workspace({ config, initial }) {
           </nav>
           <div class="tab-panels">
             ${tab === 'content' ? html`<${ContentPanel} doc=${doc} update=${update} />` : null}
+            <${TailorPanel} active=${tab === 'tailor'} doc=${doc} defaults=${config.defaults} replace=${history.replace} manual=${manual} />
             ${tab === 'design'
               ? html`<${DesignPanel} layout=${doc.layout} setLayout=${setLayout} applyLayout=${applyLayout} config=${config} />`
               : null}

@@ -6,9 +6,10 @@ section and per entry), and see the compiled PDF update next to it. The
 generated LaTeX source, the PDF, and the compile log are written to the
 `output/` folder so you can always grab or edit them directly.
 
-Everything runs on your machine. There is nothing to `pip install` or
-`npm install`: the server uses only the Python standard library, and the
-browser libraries are bundled in `static/vendor/`.
+Editing, compilation and offline tailoring run locally using the Python
+standard library and browser libraries bundled in `static/vendor/`.
+The Tailor tab also supports OpenAI models through a local Codex CLI
+signed in with ChatGPT. This mode sends requests to OpenAI.
 
 ---
 
@@ -62,7 +63,7 @@ install) and is cached in `output/.cache/` for 12 hours.
 
 ## Using the app
 
-The left side has three tabs. The right side is the live PDF preview.
+The left side has four tabs. The right side is the live PDF preview.
 
 ### Content tab
 - **Header:** name, headline, and contact items. Emails and web addresses
@@ -96,6 +97,93 @@ The left side has three tabs. The right side is the live PDF preview.
 
 Text fields support a little formatting: `**bold**`, `*italic*`, `__underline__`,
 `` `code` ``, `[label](https://link)`, and `--` for an en dash (–).
+
+### Tailor tab
+
+#### ChatGPT setup and controls
+
+Use a recent [Codex CLI](https://developers.openai.com/codex/cli/) on the
+same computer as the server. This integration was tested with 0.171.0.
+Check `codex login status`. If needed, run `codex login` and choose
+[Sign in with ChatGPT](https://developers.openai.com/codex/auth/).
+The app uses the CLI login and never asks for an API key. Restart
+`python3 server.py` after updating the app. Use the localhost URL.
+
+- **Tailoring engine** defaults to **ChatGPT via Codex**. Choose **Offline
+  rules** to work without a login or external model requests.
+- **OpenAI model** accepts a model ID or a suggestion from the local Codex
+  catalog. Availability depends on your account. Clear the field for the
+  CLI default. Use **Refresh login** after signing in.
+- **Edit prompts** lets you change project ranking, experience and project
+  wording, skill grouping, recruiter messaging and cover letter instructions
+  individually. Settings stay in this browser. **Reset this prompt** restores
+  one default. Model and instruction changes take effect on your next analysis
+  or draft generation. The evidence rules and response format remain fixed.
+- **Privacy**. Analysis sends the job description, task prompts, skills and
+  structured experience and project text to OpenAI, including hidden entries
+  in the project sections you choose to rank. Outreach sends the posting,
+  role, company, outreach prompts and visible entries and skills from the
+  proposed copy. Name and contact fields, raw LaTeX, hidden sections and
+  inactive variants are excluded. Remove sensitive text in the included
+  fields before submitting. These requests use your ChatGPT Codex allowance.
+- The server uses [non-interactive Codex](https://developers.openai.com/codex/noninteractive/)
+  with a temporary directory, read-only sandbox and structured JSON responses.
+  The app does not save the posting or generated drafts to the master.
+
+#### Tailoring a resume
+
+1. Load your full resume in **Content**. You can hide extra projects there
+   and keep them available for ranking. In **Tailor**, paste a job posting
+   and check **Project sections**. Visible *Entries* sections with project,
+   portfolio or research in the heading are selected by default.
+2. Click **Save master & analyze** with your chosen engine. This saves a separate copy of the editor
+   document. Later analyses use that master so edits for one job do not
+   carry over to the next.
+3. Review the ranked projects. The initial selection keeps the number of
+   visible projects across the chosen sections. Check or uncheck projects
+   to adjust it. The copy retains unselected entries as hidden. Section
+   and subsection order stays intact.
+4. In ChatGPT mode, **Recruiter priorities** shows the model's estimate of
+   required qualifications, core responsibilities and preferred skills.
+   Checkmarks track literal wording in the selected work and project entries.
+   A missing phrase can mean the resume uses different terminology.
+   **Work & project rewrites** shows the target phrase, the source excerpt
+   and each proposed change. Select accurate rewrites to include them.
+   Local checks filter many changes to numbers, scope and technologies,
+   but cannot establish that two statements have the same meaning.
+5. Check a suggested skill only if you personally used it. Each suggestion
+   shows its source and a group chosen from your existing skill headings
+   and related skills. Use the dropdown to change the group, or pick one
+   if there is no clear match. If the resume has no visible skill rows,
+   the builder creates named categories for approved skills.
+   Expand **Review edits** to check skill and bullet order changes.
+   Relevant bullets move higher within each entry. The order of employers
+   stays the same.
+6. **Apply to editor** replaces the working content and keeps your global
+   design. Undo reverses it in one step. Use Generated mode for the PDF.
+   Manual LaTeX stays separate. Check page length after applying.
+7. Under **Outreach**, enter a role and company if needed. Choose
+   **Generate both with ChatGPT** to request the recruiter message and cover
+   letter from the proposed copy, even before applying. Offline mode creates
+   templates automatically. Review and edit the drafts before copying them.
+   **Reset draft** discards manual edits to the current draft. Changing the
+   posting or reloading clears drafts. The app never sends messages.
+
+**Restore to editor** loads the saved master, including its design.
+To update the master, edit or import the full resume and use **Manage
+master → Replace master from editor**. Export the old master first if
+you want a backup. Replacing the master is permanent.
+
+In **Offline rules** mode, distinct keyword matches determine
+rank, with extra weight for recognized terms and lines marked required.
+The matcher prioritizes bullets and simple skills lists and expands known
+equivalents such as ML and machine learning. For relevant experience and
+project descriptions and bullets, it can shorten phrases such as “Conducted
+an analysis of” to “Analyzed” and match equivalent action verbs in the
+posting. Draft templates use excerpts from the proposed copy. The matcher
+skips raw LaTeX, hidden sections and saved form variants.
+It can miss uncommon terms or misinterpret abbreviations and context.
+Review the proposed edits and drafts before using them.
 
 ### Design tab
 Global settings for the page (paper size, margins, page numbers),
@@ -150,12 +238,14 @@ Everything is written to `output/` next to `server.py`:
 | File | Contents |
 | --- | --- |
 | `output/resume.json` | Your resume content and design settings. Saved automatically as you edit. |
+| `output/master.json` | Master snapshot for tailoring. Updated only through the Tailor tab. |
 | `output/resume.tex` | LaTeX source from the most recent compile. |
 | `output/resume.pdf` | The most recent successfully compiled PDF. |
 | `output/resume.log` | Full TeX log from the most recent compile. |
 
-While the server is running, these are also available at
-`http://127.0.0.1:8000/files/resume.pdf` (add `?download=1` to download).
+While the server is running, working files are also available under
+`/files/`, for example `http://127.0.0.1:8000/files/resume.pdf` (add
+`?download=1` to download). Export the master from the Tailor tab.
 
 To back up your resume or move it to another computer, copy
 `output/resume.json` (or use **⋯ → Export resume JSON**) and import it
@@ -235,6 +325,8 @@ The API used by the UI:
 | --- | --- |
 | `GET /api/config` | Available engines, detected fonts, defaults |
 | `GET /api/resume` / `PUT /api/resume` | Load / save `output/resume.json` |
+| `GET /api/chatgpt` / `POST /api/chatgpt` | Check CLI login and model suggestions / request analysis or outreach on localhost. |
+| `GET /api/master` / `PUT /api/master` | Load / save `output/master.json`. Replacement requires `overwrite: true`. |
 | `POST /api/generate` | Resume JSON → LaTeX source |
 | `POST /api/compile` | Compile a resume (`{"resume": …}`) or raw LaTeX (`{"tex": …}`) |
 | `GET /files/<name>` | Serve `resume.tex`, `.pdf`, `.log` or `.json` |
@@ -243,6 +335,16 @@ LaTeX always runs with `-no-shell-escape`, so documents can't run shell
 commands.
 
 ---
+
+## Tailoring tests
+
+Run the persistence tests with Python and the matching and draft tests
+with a recent Node.js release (tested with Node 26).
+
+```bash
+python3 -m unittest discover -s tests
+node --test tests/tailor.test.mjs
+```
 
 ## Third-party code
 

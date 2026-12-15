@@ -1859,3 +1859,37 @@ body.is-resizing * {
     display: none;
   }
 }
+
+/* Job tailoring */
+.tab { padding-inline: clamp(6px, 0.8vw, 14px); }
+.tailor .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.tailor h2 { margin: 0; font-size: 14px; }
+.tailor p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-2); }
+.tailor .textarea { field-sizing: fixed; }
+.tailor summary { cursor: pointer; font-weight: 550; color: var(--accent-ink); }
+.tailor details[open] > * + * { margin-top: 8px; }
+.tailor__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.tailor__bar > strong { font-size: 12px; color: var(--accent-ink); }
+.tailor__list { border-block: 1px solid var(--border); }
+.tailor__choice { display: flex; gap: 9px; padding: 9px 0; cursor: pointer; }
+.tailor__choice + .tailor__choice { border-top: 1px solid var(--border); }
+.tailor__choice input { margin: 3px 0 0; flex-shrink: 0; align-self: flex-start; accent-color: var(--accent); }
+.tailor__choice small { margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--panel-3); color: var(--text-2); }
+.tailor__choice p { margin-top: 3px; }
+.tailor__edit { white-space: pre-wrap; display: grid; gap: 5px; padding: 10px; background: var(--panel-2); border-radius: var(--radius-sm); }
+.tailor__edit p:last-child, .tailor p[role="status"] { color: var(--ok); }
+.tailor .tailor__warning { color: var(--warn); }
+.tailor .tailor__error { color: var(--danger); }
+.tailor__skill { padding: 6px 0 10px; }
+.tailor__skill + .tailor__skill { border-top: 1px solid var(--border); }
+.tailor__skill .select { max-width: 65%; }
+.tailor__priorities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.tailor__priorities span { padding: 3px 7px; background: var(--panel-3); border-radius: 5px; }
+.tailor__priorities .is-present { color: var(--ok); background: var(--ok-soft); }
+.tailor__target { font-size: 12px; color: var(--accent-ink); }

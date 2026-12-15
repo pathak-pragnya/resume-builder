@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from resume_builder import chatgpt
 from resume_builder.compiler import Compiler, detect_engine
 from resume_builder.defaults import DEFAULT_LAYOUT, SAMPLE_RESUME
 from resume_builder.fonts import FontCatalog
@@ -86,12 +87,30 @@ class ResumeApp:
             pass
         return {"resume": SAMPLE_RESUME, "source": "sample"}
 
-    def save_resume(self, resume: dict) -> None:
+    @property
+    def master_path(self) -> Path:
+        return self.output_dir / "master.json"
+
+    def load_master(self) -> dict:
+        try:
+            master = json.loads(self.master_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"resume": None}
+        except (OSError, ValueError) as exc:
+            raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, "Could not read master.json.") from exc
+        if not isinstance(master, dict) or not isinstance(master.get("sections"), list):
+            raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, "Invalid master.json.")
+        return {"resume": master}
+
+    def save_resume(self, resume: dict, *, master: bool = False, overwrite: bool = False) -> None:
+        path = self.master_path if master else self.resume_path
         payload = json.dumps(resume, indent=2, ensure_ascii=False).encode("utf-8")
         with self._save_lock:
-            tmp = self.resume_path.with_name(f".resume.json.{uuid.uuid4().hex[:8]}.tmp")
+            if master and path.exists() and not overwrite:
+                raise ApiError(HTTPStatus.CONFLICT, "A master already exists. Reload to use it.")
+            tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:8]}.tmp")
             tmp.write_bytes(payload)
-            os.replace(tmp, self.resume_path)
+            os.replace(tmp, path)
 
     def compile(self, payload: dict) -> dict:
         tex = payload.get("tex")
@@ -172,11 +191,25 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- routes
 
+    def require_local(self):
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        if (self.client_address[0] not in ("127.0.0.1", "::1")
+                or host.split(":")[0] not in ("localhost", "127.0.0.1")
+                or (origin and origin != f"http://{host}")):
+            raise ApiError(HTTPStatus.FORBIDDEN, "Use the local resume builder URL for ChatGPT.")
+
     def do_GET(self) -> None:
+        def chatgpt_status(_):
+            self.require_local()
+            self.send_json(chatgpt.status())
+
         self.dispatch({
+            "/api/chatgpt": chatgpt_status,
             "/": lambda _: self.serve_static("index.html"),
             "/api/config": lambda _: self.send_json(self.app.config()),
             "/api/resume": lambda _: self.send_json(self.app.load_resume()),
+            "/api/master": lambda _: self.send_json(self.app.load_master()),
         })
 
     do_HEAD = do_GET
@@ -189,9 +222,28 @@ class Handler(BaseHTTPRequestHandler):
             self.app.save_resume(resume)
             self.send_json({"ok": True})
 
-        self.dispatch({"/api/resume": save})
+        def save_master(_):
+            payload = self.read_json()
+            resume = payload.get("resume")
+            if not isinstance(resume, dict) or not isinstance(resume.get("sections"), list):
+                raise ApiError(HTTPStatus.BAD_REQUEST, "Expected a resume with sections.")
+            self.app.save_resume(resume, master=True, overwrite=payload.get("overwrite") is True)
+            self.send_json({"ok": True})
+
+        self.dispatch({"/api/resume": save, "/api/master": save_master})
 
     def do_POST(self) -> None:
+        def tailor(_):
+            self.require_local()
+            if self.headers.get_content_type() != "application/json":
+                raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Expected JSON.")
+            try:
+                self.send_json(chatgpt.generate(self.read_json()))
+            except ValueError as exc:
+                raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+            except chatgpt.ChatGPTError as exc:
+                raise ApiError(HTTPStatus.BAD_GATEWAY, str(exc)) from exc
+
         def generate(_):
             resume = self.read_json().get("resume")
             if not isinstance(resume, dict):
@@ -202,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
             result = self.app.compile(self.read_json())
             self.send_json(result, HTTPStatus.OK if result["ok"] else HTTPStatus.UNPROCESSABLE_ENTITY)
 
-        self.dispatch({"/api/generate": generate, "/api/compile": compile_})
+        self.dispatch({"/api/generate": generate, "/api/compile": compile_, "/api/chatgpt": tailor})
 
     # ---- files
 

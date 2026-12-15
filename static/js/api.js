@@ -17,9 +17,13 @@ async function request(method, url, body) {
 }
 
 export const api = {
+  chatgptStatus: () => request('GET', '/api/chatgpt'),
+  chatgpt: (payload) => request('POST', '/api/chatgpt', payload),
   config: () => request('GET', '/api/config'),
   loadResume: () => request('GET', '/api/resume'),
   saveResume: (resume) => request('PUT', '/api/resume', { resume }),
+  loadMaster: () => request('GET', '/api/master'),
+  saveMaster: (resume, overwrite) => request('PUT', '/api/master', { resume, overwrite }),
   generate: (resume) => request('POST', '/api/generate', { resume }),
   compile: (payload) => request('POST', '/api/compile', payload),
 };
